@@ -3,7 +3,7 @@ package aastro
 import (
 	"time"
 
-	"github.com/starwalkn/aastro/sdk"
+	"github.com/voidrunner3074/aastro/sdk"
 )
 
 type flow struct {
