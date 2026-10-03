@@ -120,6 +120,19 @@ type FlowConfig struct {
 	Upstreams   []UpstreamConfig   `yaml:"upstreams"    validate:"required,min=1,dive,required"`
 	Plugins     []PluginConfig     `yaml:"plugins"      validate:"omitempty,dive"`
 	Middlewares []MiddlewareConfig `yaml:"middlewares"  validate:"omitempty,dive"`
+
+	RequestBody RequestBodyConfig `yaml:"request_body"`
+}
+
+// RequestBodyConfig limits the client request body a flow accepts.
+type RequestBodyConfig struct {
+	// MaxSize is the most the flow accepts, in total, however the body is
+	// later stored or forwarded. Default 5MiB.
+	MaxSize ByteSize `yaml:"max_size" default:"5242880" validate:"gt=0"`
+
+	// ReadTimeout bounds reading the body. Defaults to gateway.server.timeout,
+	// filled in by ValidateConfig so a config dump shows the effective value.
+	ReadTimeout time.Duration `yaml:"read_timeout" validate:"gte=0"`
 }
 
 type AggregationConfig struct {
@@ -268,6 +281,8 @@ func ValidateConfig(cfg *Config) error {
 		return fmt.Errorf("cannot apply configuration defaults: %w", err)
 	}
 
+	applyDerivedDefaults(cfg)
+
 	v := newValidator()
 
 	if err := v.Struct(cfg); err != nil {
@@ -287,6 +302,17 @@ func ValidateConfig(cfg *Config) error {
 	}
 
 	return nil
+}
+
+// applyDerivedDefaults fills in defaults that depend on other config values,
+// which struct tags can't express.
+func applyDerivedDefaults(cfg *Config) {
+	for i := range cfg.Gateway.Routing.Flows {
+		rb := &cfg.Gateway.Routing.Flows[i].RequestBody
+		if rb.ReadTimeout == 0 {
+			rb.ReadTimeout = cfg.Gateway.Server.Timeout
+		}
+	}
 }
 
 func newValidator() *validator.Validate {

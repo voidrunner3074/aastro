@@ -47,7 +47,7 @@ type mockUpstream struct {
 }
 
 func (s *mockUpstream) name() string { return s.upstreamName }
-func (s *mockUpstream) call(_ context.Context, _ *http.Request, _ []byte) *upstreamResponse {
+func (s *mockUpstream) call(_ context.Context, _ *http.Request, _ requestBody) *upstreamResponse {
 	return &upstreamResponse{}
 }
 
@@ -57,7 +57,7 @@ type mockProxyUpstream struct {
 }
 
 func (m *mockProxyUpstream) name() string { return m.upstreamName }
-func (m *mockProxyUpstream) call(_ context.Context, _ *http.Request, _ []byte) *upstreamResponse {
+func (m *mockProxyUpstream) call(_ context.Context, _ *http.Request, _ requestBody) *upstreamResponse {
 	return &upstreamResponse{}
 }
 
@@ -323,8 +323,12 @@ func (f *tlsFixture) issueCert(t *testing.T, p certParams) tls.Certificate {
 
 // ── Flow / scatter builders ───────────────────────────────────────────────────
 
+// testMaxBodySize is the request_body.max_size every test flow gets - the
+// config default.
+const testMaxBodySize = 5 << 20
+
 func newTestFlow(upstreams []upstream) *flow {
-	return &flow{upstreams: upstreams}
+	return &flow{upstreams: upstreams, requestBody: requestBodyLimits{maxSize: testMaxBodySize}}
 }
 
 func newTestScatter() *defaultScatter {

@@ -1,6 +1,8 @@
 package aastro
 
 import (
+	"time"
+
 	"github.com/starwalkn/aastro/sdk"
 )
 
@@ -17,11 +19,18 @@ type flow struct {
 	plugins     []sdk.Plugin
 	middlewares []sdk.Middleware
 
+	requestBody requestBodyLimits
+
 	// streaming enables unbuffered proxy mode.
 	// When true: only one upstream is allowed, aggregation is skipped, and
 	// the response body is piped directly to the client (SSE-safe) - request
 	// plugins still run, but response plugins do not (see handleStreaming).
 	streaming bool
+}
+
+type requestBodyLimits struct {
+	maxSize     int64
+	readTimeout time.Duration
 }
 
 type aggregation struct {

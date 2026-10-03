@@ -288,7 +288,7 @@ func (r *Router) dispatch(w http.ResponseWriter, req *http.Request, f *flow, log
 	if len(f.upstreams) == 1 {
 		resp, ok := r.scatter.call(f, req)
 		if !ok {
-			r.log.Error("request body too large", zap.Int("max_body_size", maxBodySize))
+			r.log.Error("request body too large", zap.Int64("max_body_size", f.requestBody.maxSize))
 			WriteError(w, ClientErrPayloadTooLarge, http.StatusRequestEntityTooLarge)
 
 			return nil, false
@@ -299,7 +299,7 @@ func (r *Router) dispatch(w http.ResponseWriter, req *http.Request, f *flow, log
 
 	upstreamResponses := r.scatter.scatter(f, req)
 	if upstreamResponses == nil {
-		r.log.Error("request body too large", zap.Int("max_body_size", maxBodySize))
+		r.log.Error("request body too large", zap.Int64("max_body_size", f.requestBody.maxSize))
 		WriteError(w, ClientErrPayloadTooLarge, http.StatusRequestEntityTooLarge)
 
 		return nil, false

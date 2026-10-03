@@ -262,7 +262,11 @@ func compileFlow(cfg FlowConfig, trustedProxies []*net.IPNet, metrics *metric.Me
 		upstreams:   upstreams,
 		plugins:     plugins,
 		middlewares: middlewares,
-		streaming:   cfg.Streaming,
+		requestBody: requestBodyLimits{
+			maxSize:     int64(cfg.RequestBody.MaxSize),
+			readTimeout: cfg.RequestBody.ReadTimeout,
+		},
+		streaming: cfg.Streaming,
 	}, nil
 }
 

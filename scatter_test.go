@@ -66,7 +66,7 @@ func TestScatter_Call(t *testing.T) {
 	t.Run("returns ok=false for an oversized request body", func(t *testing.T) {
 		f := newTestFlow([]upstream{newTestUpstream("http://localhost")})
 
-		oversizedBody := bytes.Repeat([]byte("x"), maxBodySize+1)
+		oversizedBody := bytes.Repeat([]byte("x"), testMaxBodySize+1)
 		req := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(oversizedBody))
 
 		_, ok := newTestScatter().call(f, req)
@@ -100,7 +100,7 @@ func TestScatter_ForwardingRequestData(t *testing.T) {
 			newTestUpstream("http://localhost"),
 		})
 
-		oversizedBody := bytes.Repeat([]byte("x"), maxBodySize+1)
+		oversizedBody := bytes.Repeat([]byte("x"), testMaxBodySize+1)
 		req := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(oversizedBody))
 
 		assert.Nil(t, newTestScatter().scatter(f, req))
