@@ -11,7 +11,7 @@ import (
 )
 
 // ByteSize is a size in bytes.
-type ByteSize int64 //nolint:recvcheck // because amm.. umm..
+type ByteSize int64
 
 const (
 	KiB ByteSize = 1 << 10
