@@ -12,8 +12,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
 
-	"github.com/voidrunner3074/aastro/internal/metric"
-	"github.com/voidrunner3074/aastro/internal/tracing"
+	"github.com/capricont/aastro/internal/metric"
+	"github.com/capricont/aastro/internal/tracing"
 )
 
 type scatter interface {

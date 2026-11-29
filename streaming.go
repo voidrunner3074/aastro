@@ -13,8 +13,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
 
-	"github.com/voidrunner3074/aastro/internal/tracing"
-	"github.com/voidrunner3074/aastro/sdk"
+	"github.com/capricont/aastro/internal/tracing"
+	"github.com/capricont/aastro/sdk"
 )
 
 const streamBuffer = 16 * 1024

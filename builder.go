@@ -16,12 +16,12 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 	"go.uber.org/zap"
 
-	"github.com/voidrunner3074/aastro/internal/circuitbreaker"
-	"github.com/voidrunner3074/aastro/internal/metric"
-	"github.com/voidrunner3074/aastro/internal/otelcommon"
-	"github.com/voidrunner3074/aastro/internal/ratelimit"
-	"github.com/voidrunner3074/aastro/internal/tlsutil"
-	"github.com/voidrunner3074/aastro/internal/tracing"
+	"github.com/capricont/aastro/internal/circuitbreaker"
+	"github.com/capricont/aastro/internal/metric"
+	"github.com/capricont/aastro/internal/otelcommon"
+	"github.com/capricont/aastro/internal/ratelimit"
+	"github.com/capricont/aastro/internal/tlsutil"
+	"github.com/capricont/aastro/internal/tracing"
 )
 
 type RoutingConfigSet struct {

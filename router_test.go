@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/voidrunner3074/aastro/sdk"
+	"github.com/capricont/aastro/sdk"
 )
 
 func TestRouter_ServeHTTP_SuccessfulFlow(t *testing.T) {

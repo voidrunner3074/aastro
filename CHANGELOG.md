@@ -7,6 +7,12 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [0.12.0] - 2026-11-29
+
+- Added the ability to control the request body size limit. The configuration now allows for specifying the maximum permitted
+  body size, as well as a limit for buffering the body in memory; if this limit is exceeded, the body will be written to a  temporary file on disk.
+
+
 ## [0.11.1] - 2026-10-03
 
 ### Fixed
@@ -226,7 +232,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 ### Added
 
 - New command-line interface and ctl for stub plugins initialization.
-  For more information about the CLI, see the [documentation](https://voidrunner3074.github.io/aastrodocs).
+  For more information about the CLI, see the [documentation](https://capricont.github.io/aastrodocs).
 
 ### Changed
 

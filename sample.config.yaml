@@ -24,8 +24,8 @@ gateway:
     timeout: 20s             # read + write timeout per request
     header_timeout: 5s       # Slowloris defence - caps header read time
     http2: auto               # auto | on | off - auto negotiates HTTP/2 over TLS, nothing without it.
-                               # "on" requires tls.enabled (no cleartext HTTP/2 / h2c support).
-                               # "off" pins the data port to HTTP/1.1 even over TLS.
+      # "on" requires tls.enabled (no cleartext HTTP/2 / h2c support).
+    # "off" pins the data port to HTTP/1.1 even over TLS.
 
     # TLS / mTLS on the data port.
     # Remove the tls block entirely for plain HTTP.
@@ -108,6 +108,21 @@ gateway:
             policy: prefer       # overwrite | first | error | prefer
             prefer_upstream: users   # this upstream wins on key collision
 
+        # Incoming request body handling settings
+        request_body:
+          # max_size is the most the flow accepts, in total, however the body is
+          # later stored or forwarded. Default 5MiB.
+          max_size: 5242880
+
+          # memory_limit is the most the flow buffers in RAM. A larger body is
+          # written to a temporary file in gateway.server.temp_dir. Unset keeps
+          # every body in memory.
+          memory_limit: 4096
+
+          # read_timeout bounds reading the body. Defaults to gateway.server.timeout,
+          #	filled in by ValidateConfig so a config dump shows the effective value.
+          read_timeout: 500ms
+
         # Cross-cutting middlewares wrap the entire flow handler.
         # First in the list = outermost wrapper.
         middlewares:
@@ -151,8 +166,8 @@ gateway:
               max_idle_conns_per_host: 50
               idle_conn_timeout: 90s
               http2: auto     # auto | on | off - same semantics as gateway.server.http2, scoped to
-                              # this upstream. "off" is the escape hatch for a backend with a flaky
-                              # HTTP/2 implementation; "on" requires this upstream's tls.enabled.
+                # this upstream. "off" is the escape hatch for a backend with a flaky
+              # HTTP/2 implementation; "on" requires this upstream's tls.enabled.
 
             # Outbound mTLS to the upstream.
             # Omit the tls block entirely for plain HTTPS - Go uses system roots.

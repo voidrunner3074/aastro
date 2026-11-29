@@ -23,8 +23,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
 
-	"github.com/voidrunner3074/aastro/internal/circuitbreaker"
-	"github.com/voidrunner3074/aastro/internal/metric"
+	"github.com/capricont/aastro/internal/circuitbreaker"
+	"github.com/capricont/aastro/internal/metric"
 )
 
 const methodQuery = "QUERY"

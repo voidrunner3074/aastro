@@ -12,8 +12,8 @@ import (
 	"go.uber.org/zap"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/voidrunner3074/aastro"
-	"github.com/voidrunner3074/aastro/internal/otelcommon"
+	"github.com/capricont/aastro"
+	"github.com/capricont/aastro/internal/otelcommon"
 )
 
 type Server struct {

@@ -13,9 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 
-	"github.com/voidrunner3074/aastro/internal/certwatcher"
-	"github.com/voidrunner3074/aastro/internal/testutil/certgen"
-	"github.com/voidrunner3074/aastro/internal/tlsutil"
+	"github.com/capricont/aastro/internal/certwatcher"
+	"github.com/capricont/aastro/internal/testutil/certgen"
+	"github.com/capricont/aastro/internal/tlsutil"
 )
 
 type countingRegistry struct {

@@ -25,9 +25,9 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/voidrunner3074/aastro"
-	"github.com/voidrunner3074/aastro/internal/server"
-	"github.com/voidrunner3074/aastro/internal/testutil/certgen"
+	"github.com/capricont/aastro"
+	"github.com/capricont/aastro/internal/server"
+	"github.com/capricont/aastro/internal/testutil/certgen"
 )
 
 const (

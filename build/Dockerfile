@@ -1,5 +1,5 @@
 # Stage 1: Build Go aastro binary
-FROM golang:1.26.7-bookworm AS builder
+FROM golang:1.26.11-bookworm AS builder
 
 WORKDIR /app
 
@@ -28,7 +28,7 @@ LABEL org.opencontainers.image.title="aastro" \
       org.opencontainers.image.description="Aastro API Gateway" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${COMMIT}" \
-      org.opencontainers.image.source="https://github.com/voidrunner3074/aastro" \
+      org.opencontainers.image.source="https://github.com/capricont/aastro" \
       org.opencontainers.image.licenses="Apache-2.0"
 
 COPY --from=builder /app/.bin/aastro /usr/local/bin/aastro

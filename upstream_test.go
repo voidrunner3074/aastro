@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 
-	"github.com/voidrunner3074/aastro/internal/circuitbreaker"
+	"github.com/capricont/aastro/internal/circuitbreaker"
 )
 
 func TestHTTPUpstream_ResolveHeaders(t *testing.T) {

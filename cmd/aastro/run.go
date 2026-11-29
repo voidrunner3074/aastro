@@ -13,10 +13,10 @@ import (
 	"github.com/fsnotify/fsnotify"
 	"go.uber.org/zap"
 
-	"github.com/voidrunner3074/aastro"
-	"github.com/voidrunner3074/aastro/internal/certwatcher"
-	"github.com/voidrunner3074/aastro/internal/logger"
-	"github.com/voidrunner3074/aastro/internal/server"
+	"github.com/capricont/aastro"
+	"github.com/capricont/aastro/internal/certwatcher"
+	"github.com/capricont/aastro/internal/logger"
+	"github.com/capricont/aastro/internal/server"
 )
 
 const (
