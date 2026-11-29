@@ -54,6 +54,7 @@ type ServerConfig struct {
 	HeaderTimeout time.Duration   `yaml:"header_timeout" default:"5s"`
 	HTTP2         string          `yaml:"http2" default:"auto" validate:"omitempty,oneof=auto on off"`
 	TLS           ServerTLSConfig `yaml:"tls"`
+	TempDir       string          `yaml:"temp_dir" default:"/tmp"`
 }
 
 type AdminConfig struct {
@@ -129,6 +130,11 @@ type RequestBodyConfig struct {
 	// MaxSize is the most the flow accepts, in total, however the body is
 	// later stored or forwarded. Default 5MiB.
 	MaxSize ByteSize `yaml:"max_size" default:"5242880" validate:"gt=0"`
+
+	// MemoryLimit is the most the flow buffers in RAM. A larger body is
+	// written to a temporary file in gateway.server.temp_dir. Unset keeps
+	// every body in memory.
+	MemoryLimit ByteSize `yaml:"memory_limit" validate:"omitempty,gt=0"`
 
 	// ReadTimeout bounds reading the body. Defaults to gateway.server.timeout,
 	// filled in by ValidateConfig so a config dump shows the effective value.
@@ -348,6 +354,10 @@ func validateFlows(cfg Config) error {
 
 		if !f.Streaming && len(f.Upstreams) > 1 && f.Aggregation == nil {
 			return fmt.Errorf("flow %q: aggregation is required for flows with more than one upstream", f.Path)
+		}
+
+		if f.RequestBody.MemoryLimit > 0 && f.RequestBody.MemoryLimit >= f.RequestBody.MaxSize {
+			return fmt.Errorf("flow %q: request_body.memory_limit must be lower than request_body.max_size", f.Path)
 		}
 	}
 

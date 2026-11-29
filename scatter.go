@@ -100,7 +100,7 @@ func (d *defaultScatter) call(f *flow, original *http.Request) (upstreamResponse
 // request_body.max_size. Returns (body, true) on success or (nil, false) on
 // read error or oversized body. The caller must close the returned body.
 func (d *defaultScatter) readBody(f *flow, req *http.Request, log *zap.Logger) (requestBody, bool) {
-	body, err := readRequestBody(req.Body, f.requestBody.maxSize)
+	body, err := readRequestBody(req.Body, req.ContentLength, f.requestBody)
 
 	if req.Body != nil {
 		if closeErr := req.Body.Close(); closeErr != nil {

@@ -17,6 +17,7 @@ gateway:
     name: aastro-integration
   server:
     port: {{.Port}}
+    temp_dir: {{.TempDir}}
   admin:
     port: {{.AdminPort}}
     bind_addr: 127.0.0.1
@@ -192,3 +193,28 @@ gateway:
               ca_file: {{.TLSDir}}/upstream-ca.crt
             transport:
               http2: off
+
+      - path: /memory-body
+        method: POST
+        upstreams:
+          - name: profile
+            hosts: {{.Profile}}
+            path: /users/
+            forward_queries: [ "echo_body" ]
+            timeout: 1m
+        request_body:
+          max_size: 1MiB
+          read_timeout: 500ms
+
+      - path: /disk-body
+        method: POST
+        upstreams:
+          - name: profile
+            hosts: {{.Profile}}
+            path: /users/
+            forward_queries: [ "echo_body" ]
+            timeout: 1m
+        request_body:
+          max_size: 1MiB
+          memory_limit: 1KiB
+          read_timeout: 500ms

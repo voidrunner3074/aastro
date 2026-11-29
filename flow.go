@@ -30,7 +30,9 @@ type flow struct {
 
 type requestBodyLimits struct {
 	maxSize     int64
+	memoryLimit int64
 	readTimeout time.Duration
+	tempDir     string
 }
 
 type aggregation struct {

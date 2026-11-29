@@ -30,6 +30,7 @@ type RoutingConfigSet struct {
 	ServiceVersion string // injected via ldflags
 	Metrics        MetricsConfig
 	Tracing        TracingConfig
+	TempDir        string // where request bodies over memory_limit are written
 }
 
 type RouterBundle struct {
@@ -85,6 +86,8 @@ func NewRouter(ctx context.Context, cfgSet RoutingConfigSet, log *zap.Logger) (R
 		if compileErr != nil {
 			return RouterBundle{}, fmt.Errorf("compile flow %q: %w", fcfg.Path, compileErr)
 		}
+
+		compiledFlow.requestBody.tempDir = cfgSet.TempDir
 
 		router.flows = append(router.flows, compiledFlow)
 	}
@@ -264,6 +267,7 @@ func compileFlow(cfg FlowConfig, trustedProxies []*net.IPNet, metrics *metric.Me
 		middlewares: middlewares,
 		requestBody: requestBodyLimits{
 			maxSize:     int64(cfg.RequestBody.MaxSize),
+			memoryLimit: int64(cfg.RequestBody.MemoryLimit),
 			readTimeout: cfg.RequestBody.ReadTimeout,
 		},
 		streaming: cfg.Streaming,

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -17,30 +18,30 @@ import (
 
 func TestReadRequestBody(t *testing.T) {
 	t.Run("accepts a body exactly at the limit", func(t *testing.T) {
-		body, err := readRequestBody(strings.NewReader("12345"), 5)
+		body, err := readRequestBody(strings.NewReader("12345"), -1, memLimits(5))
 		require.NoError(t, err)
 		assert.Equal(t, int64(5), body.Len())
 	})
 
 	t.Run("rejects a body one byte over the limit", func(t *testing.T) {
-		_, err := readRequestBody(strings.NewReader("123456"), 5)
+		_, err := readRequestBody(strings.NewReader("123456"), -1, memLimits(5))
 		assert.ErrorIs(t, err, errBodyTooLarge)
 	})
 
 	t.Run("reads a nil body as empty", func(t *testing.T) {
-		body, err := readRequestBody(nil, 5)
+		body, err := readRequestBody(nil, -1, memLimits(5))
 		require.NoError(t, err)
 		assert.Equal(t, int64(0), body.Len())
 	})
 
 	t.Run("passes read errors through", func(t *testing.T) {
 		readErr := errors.New("connection reset")
-		_, err := readRequestBody(io.MultiReader(strings.NewReader("12"), errReader{readErr}), 5)
+		_, err := readRequestBody(io.MultiReader(strings.NewReader("12"), errReader{readErr}), -1, memLimits(5))
 		assert.ErrorIs(t, err, readErr)
 	})
 
 	t.Run("every reader starts from the beginning", func(t *testing.T) {
-		body, err := readRequestBody(strings.NewReader("hello"), 5)
+		body, err := readRequestBody(strings.NewReader("hello"), -1, memLimits(5))
 		require.NoError(t, err)
 
 		for range 2 {
@@ -49,6 +50,102 @@ func TestReadRequestBody(t *testing.T) {
 			assert.Equal(t, "hello", string(got))
 		}
 	})
+}
+
+func TestReadRequestBody_Disk(t *testing.T) {
+	diskLimits := func(t *testing.T) requestBodyLimits {
+		return requestBodyLimits{maxSize: 10, memoryLimit: 4, tempDir: t.TempDir()}
+	}
+
+	t.Run("a body at memory_limit stays in memory", func(t *testing.T) {
+		limits := diskLimits(t)
+
+		body, err := readRequestBody(strings.NewReader("1234"), -1, limits)
+		require.NoError(t, err)
+		assert.IsType(t, memoryBody(nil), body)
+		assertNoTempFiles(t, limits.tempDir)
+	})
+
+	t.Run("a chunked body past memory_limit goes to disk mid-read", func(t *testing.T) {
+		limits := diskLimits(t)
+
+		body, err := readRequestBody(strings.NewReader("12345"), -1, limits)
+		require.NoError(t, err)
+		require.IsType(t, &diskBody{}, body)
+		assert.Equal(t, int64(5), body.Len())
+
+		got, err := io.ReadAll(body.NewReader())
+		require.NoError(t, err)
+		assert.Equal(t, "12345", string(got))
+
+		require.NoError(t, body.Close())
+		assertNoTempFiles(t, limits.tempDir)
+	})
+
+	t.Run("a declared length past memory_limit goes straight to disk", func(t *testing.T) {
+		limits := diskLimits(t)
+
+		body, err := readRequestBody(strings.NewReader("12345"), 5, limits)
+		require.NoError(t, err)
+		require.IsType(t, &diskBody{}, body)
+		require.NoError(t, body.Close())
+	})
+
+	t.Run("a declared length past max_size is rejected before reading", func(t *testing.T) {
+		limits := diskLimits(t)
+
+		_, err := readRequestBody(strings.NewReader("12345678901"), 11, limits)
+		require.ErrorIs(t, err, errBodyTooLarge)
+		assertNoTempFiles(t, limits.tempDir)
+	})
+
+	t.Run("going past max_size removes the partial file", func(t *testing.T) {
+		limits := diskLimits(t)
+
+		_, err := readRequestBody(strings.NewReader("12345678901"), -1, limits)
+		require.ErrorIs(t, err, errBodyTooLarge)
+		assertNoTempFiles(t, limits.tempDir)
+	})
+
+	t.Run("a read error removes the partial file", func(t *testing.T) {
+		limits := diskLimits(t)
+		readErr := errors.New("connection reset")
+
+		_, err := readRequestBody(io.MultiReader(strings.NewReader("123456"), errReader{readErr}), -1, limits)
+		require.ErrorIs(t, err, readErr)
+		assertNoTempFiles(t, limits.tempDir)
+	})
+
+	t.Run("concurrent readers see the same content", func(t *testing.T) {
+		limits := diskLimits(t)
+
+		body, err := readRequestBody(strings.NewReader("0123456789"), -1, limits)
+		require.NoError(t, err)
+		defer body.Close()
+
+		var wg sync.WaitGroup
+		for range 8 {
+			wg.Go(func() {
+				got, readErr := io.ReadAll(body.NewReader())
+				require.NoError(t, readErr)
+				assert.Equal(t, "0123456789", string(got))
+			})
+		}
+		wg.Wait()
+	})
+}
+
+//nolint:unparam // for tests
+func memLimits(maxSize int64) requestBodyLimits {
+	return requestBodyLimits{maxSize: maxSize}
+}
+
+func assertNoTempFiles(t *testing.T, dir string) {
+	t.Helper()
+
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	assert.Empty(t, entries)
 }
 
 func TestSetRequestBody(t *testing.T) {

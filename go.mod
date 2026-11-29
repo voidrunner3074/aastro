@@ -3,6 +3,7 @@ module github.com/voidrunner3074/aastro
 go 1.26.7
 
 require (
+	github.com/brianvoe/gofakeit/v7 v7.17.1
 	github.com/creasty/defaults v1.11.0
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-chi/chi/v5 v5.3.2
