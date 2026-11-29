@@ -5,14 +5,26 @@ package integration
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/brianvoe/gofakeit/v7"
 )
 
 type obj = map[string]any
+
+// postResponse is what echo_body answers: the size and sha256 of the body
+// the upstream received, and whether the gateway held that body in a file
+// in its temp_dir at the time.
+type postResponse struct {
+	Len    int64  `json:"len"`
+	Hex    string `json:"hex"`
+	OnDisk bool   `json:"on_disk"`
+}
 
 var (
 	profiles = map[string]obj{
@@ -41,6 +53,42 @@ var (
 	}
 )
 
+var (
+	profileGenerator = func() obj {
+		id := strconv.Itoa(len(profiles) + 1)
+
+		return obj{
+			"id":    id,
+			"name":  gofakeit.Name(),
+			"email": gofakeit.Email(),
+			"bio":   gofakeit.Bio(),
+		}
+	}
+
+	statsGenerator = func() obj {
+		id := strconv.Itoa(len(stats) + 1)
+
+		return obj{
+			"id":          id,
+			"posts":       gofakeit.Number(1, 500),
+			"followers":   gofakeit.Number(1, 500),
+			"following":   gofakeit.Number(1, 500),
+			"last_active": time.Now().Format(time.RFC3339),
+		}
+	}
+
+	prefsGenerator = func() obj {
+		id := strconv.Itoa(len(prefs) + 1)
+
+		return obj{
+			"id":       id,
+			"theme":    "dark",
+			"language": gofakeit.LanguageAbbreviation(),
+			"timezone": gofakeit.TimeZoneRegion(),
+		}
+	}
+)
+
 // upstreams are the stub backends every gateway flow in testdata/ points at.
 type upstreams struct {
 	profile, stats, prefs, stream *httptest.Server
@@ -55,9 +103,9 @@ func startUpstreams() *upstreams {
 	proto.StartTLS()
 
 	return &upstreams{
-		profile: httptest.NewServer(jsonUpstream("profile", profiles, "")),
-		stats:   httptest.NewServer(jsonUpstream("stats", stats, `{"status": "not_found_from_stats"}`)),
-		prefs:   httptest.NewServer(jsonUpstream("prefs", prefs, "")),
+		profile: httptest.NewServer(jsonUpstream("profile", profiles, profileGenerator, "")),
+		stats:   httptest.NewServer(jsonUpstream("stats", stats, statsGenerator, `{"status": "not_found_from_stats"}`)),
+		prefs:   httptest.NewServer(jsonUpstream("prefs", prefs, prefsGenerator, "")),
 		stream:  httptest.NewServer(streamUpstream()),
 		proto:   proto,
 	}
@@ -72,7 +120,7 @@ func (u *upstreams) close() {
 // jsonUpstream serves GET /users/{id} from records, after giving inject a
 // chance to override the response. notFoundBody, if set, is sent as JSON
 // with the 404 for an unknown id.
-func jsonUpstream(service string, records map[string]obj, notFoundBody string) http.Handler {
+func jsonUpstream(service string, records map[string]obj, generator func() obj, notFoundBody string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /users/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if inject(service, w, r) {
@@ -92,6 +140,14 @@ func jsonUpstream(service string, records map[string]obj, notFoundBody string) h
 
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(rec)
+	})
+
+	mux.HandleFunc("POST /users/", func(w http.ResponseWriter, r *http.Request) {
+		if inject(service, w, r) {
+			return
+		}
+
+		records[strconv.Itoa(len(records)+1)] = generator()
 	})
 
 	return mux
@@ -175,6 +231,25 @@ func inject(service string, w http.ResponseWriter, r *http.Request) bool {
 	if get("echo_headers") != "" {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]http.Header{"headers": r.Header})
+
+		return true
+	}
+
+	if get("echo_body") != "" {
+		w.Header().Set("Content-Type", "application/json")
+
+		reqBody, _ := io.ReadAll(r.Body)
+
+		hex := sha256Hex(reqBody)
+
+		resp := postResponse{
+			Len:    int64(len(reqBody)),
+			Hex:    hex,
+			OnDisk: spilled(func(data []byte) bool { return sha256Hex(data) == hex }),
+		}
+
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(resp)
 
 		return true
 	}

@@ -1,7 +1,6 @@
 package aastro
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -24,15 +23,16 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
 
-	"github.com/voidrunner3074/aastro/internal/circuitbreaker"
-	"github.com/voidrunner3074/aastro/internal/metric"
+	"github.com/capricont/aastro/internal/circuitbreaker"
+	"github.com/capricont/aastro/internal/metric"
 )
 
 const methodQuery = "QUERY"
 
 type upstream interface {
 	name() string
-	call(ctx context.Context, original *http.Request, originalBody []byte) *upstreamResponse
+	// call sends original to the upstream with body, which may be nil for none.
+	call(ctx context.Context, original *http.Request, body requestBody) *upstreamResponse
 }
 
 type upstreamResponse struct {
@@ -78,7 +78,7 @@ func (u *httpUpstream) name() string { return u.cfg.name }
 
 // call executes the request with retries and circuit breaker protection,
 // then validates the final response against the upstream's own policy.
-func (u *httpUpstream) call(ctx context.Context, original *http.Request, originalBody []byte) *upstreamResponse {
+func (u *httpUpstream) call(ctx context.Context, original *http.Request, originalBody requestBody) *upstreamResponse {
 	log := u.log.With(
 		zap.String("upstream", u.cfg.name),
 		zap.String("request_id", requestIDFromContext(original.Context())),
@@ -95,7 +95,7 @@ func (u *httpUpstream) call(ctx context.Context, original *http.Request, origina
 	return resp
 }
 
-func (u *httpUpstream) callWithRetry(ctx context.Context, original *http.Request, originalBody []byte, log *zap.Logger) *upstreamResponse {
+func (u *httpUpstream) callWithRetry(ctx context.Context, original *http.Request, originalBody requestBody, log *zap.Logger) *upstreamResponse {
 	retry := u.cfg.policy.retry
 
 	// Same fallback as newRequest/proxy: an unset upstream method means
@@ -242,7 +242,7 @@ func (u *httpUpstream) applyPolicy(ctx context.Context, resp *upstreamResponse) 
 	}
 }
 
-func (u *httpUpstream) doCall(ctx context.Context, original *http.Request, originalBody []byte, log *zap.Logger) *upstreamResponse {
+func (u *httpUpstream) doCall(ctx context.Context, original *http.Request, originalBody requestBody, log *zap.Logger) *upstreamResponse {
 	ctx, cancel := context.WithTimeout(ctx, u.cfg.timeout)
 	defer cancel()
 
@@ -268,7 +268,7 @@ func (u *httpUpstream) doCall(ctx context.Context, original *http.Request, origi
 
 	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(req.Header))
 
-	httpResp, err := u.client.Do(req)
+	httpResp, err := u.client.Do(req) // #nosec G704 - host comes from config, the client only supplies the body
 	if err != nil {
 		log.Error("upstream request failed", zap.Error(err))
 		span.RecordError(err)
@@ -385,7 +385,7 @@ func (u *httpUpstream) classifyDoError(err error) upstreamErrorKind {
 	}
 }
 
-func (u *httpUpstream) newRequest(ctx context.Context, original *http.Request, originalBody []byte, targetHost string, log *zap.Logger) (*http.Request, error) {
+func (u *httpUpstream) newRequest(ctx context.Context, original *http.Request, originalBody requestBody, targetHost string, log *zap.Logger) (*http.Request, error) {
 	path := expandPathParams(u.cfg.path, original)
 	path = strings.TrimPrefix(path, "/")
 
@@ -405,15 +405,35 @@ func (u *httpUpstream) newRequest(ctx context.Context, original *http.Request, o
 		originalBody = nil
 	}
 
-	target, err := http.NewRequestWithContext(ctx, method, hostPath, bytes.NewReader(originalBody))
+	target, err := http.NewRequestWithContext(ctx, method, hostPath, nil)
 	if err != nil {
 		return nil, err
 	}
+
+	setRequestBody(target, originalBody)
 
 	u.resolveQueries(target, original)
 	u.resolveHeaders(target, original, log)
 
 	return target, nil
+}
+
+// setRequestBody attaches body to req the way http.NewRequest would for an
+// in-memory reader - ContentLength and GetBody included, so redirects that
+// replay the body (307/308) keep working whatever backs it.
+func setRequestBody(req *http.Request, body requestBody) {
+	if body == nil || body.Len() == 0 {
+		req.Body = http.NoBody
+		req.GetBody = func() (io.ReadCloser, error) { return http.NoBody, nil }
+
+		return
+	}
+
+	req.ContentLength = body.Len()
+	req.Body = io.NopCloser(body.NewReader())
+	req.GetBody = func() (io.ReadCloser, error) {
+		return io.NopCloser(body.NewReader()), nil
+	}
 }
 
 var pathParamRegexp = regexp.MustCompile(`\{([^}]+)\}`)

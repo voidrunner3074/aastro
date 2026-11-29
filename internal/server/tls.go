@@ -4,8 +4,8 @@ import (
 	"crypto/tls"
 	"errors"
 
-	"github.com/voidrunner3074/aastro"
-	"github.com/voidrunner3074/aastro/internal/tlsutil"
+	"github.com/capricont/aastro"
+	"github.com/capricont/aastro/internal/tlsutil"
 )
 
 func buildTLSConfig(cfg aastro.ServerTLSConfig, http2 string, reg *tlsutil.Registry) (*tls.Config, error) {

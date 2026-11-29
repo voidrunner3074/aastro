@@ -23,7 +23,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: voidrunner3074/aastro
+          images: capricont/aastro
           tags: type=semver,pattern={{version}}
 
       - name: Login to Docker Hub

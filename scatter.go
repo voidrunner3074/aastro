@@ -1,7 +1,7 @@
 package aastro
 
 import (
-	"io"
+	"errors"
 	"net/http"
 	"sync"
 	"time"
@@ -12,11 +12,9 @@ import (
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
 
-	"github.com/voidrunner3074/aastro/internal/metric"
-	"github.com/voidrunner3074/aastro/internal/tracing"
+	"github.com/capricont/aastro/internal/metric"
+	"github.com/capricont/aastro/internal/tracing"
 )
-
-const maxBodySize = 5 << 20 // 5 MB
 
 type scatter interface {
 	scatter(f *flow, original *http.Request) []upstreamResponse
@@ -29,7 +27,7 @@ type defaultScatter struct {
 }
 
 // scatter reads the original request body once, then fans out to all upstreams concurrently.
-// Returns nil when the body is unreadable or exceeds maxBodySize -
+// Returns nil when the body is unreadable or exceeds the flow's request_body.max_size -
 // the caller treats nil as a signal to respond with 413.
 func (d *defaultScatter) scatter(f *flow, original *http.Request) []upstreamResponse {
 	log := d.log.With(zap.String("request_id", requestIDFromContext(original.Context())))
@@ -45,11 +43,12 @@ func (d *defaultScatter) scatter(f *flow, original *http.Request) []upstreamResp
 
 	original = original.WithContext(ctx)
 
-	body, ok := d.readBody(original, log)
+	body, ok := d.readBody(f, original, log)
 	if !ok {
 		span.SetStatus(codes.Error, "body too large")
 		return nil
 	}
+	defer closeBody(body, log)
 
 	results := make([]upstreamResponse, len(f.upstreams))
 
@@ -72,8 +71,8 @@ func (d *defaultScatter) scatter(f *flow, original *http.Request) []upstreamResp
 // directly - no goroutine, no result slice. It backs single-upstream flows,
 // which bypass the aggregator entirely (see Router.buildProxyResponse).
 // Returns (response, true) on success, or (zero value, false) when the body
-// is unreadable or exceeds maxBodySize - the caller treats false as a signal
-// to respond with 413.
+// is unreadable or exceeds the flow's request_body.max_size - the caller
+// treats false as a signal to respond with 413.
 func (d *defaultScatter) call(f *flow, original *http.Request) (upstreamResponse, bool) {
 	log := d.log.With(zap.String("request_id", requestIDFromContext(original.Context())))
 
@@ -87,34 +86,44 @@ func (d *defaultScatter) call(f *flow, original *http.Request) (upstreamResponse
 
 	original = original.WithContext(ctx)
 
-	body, ok := d.readBody(original, log)
+	body, ok := d.readBody(f, original, log)
 	if !ok {
 		span.SetStatus(codes.Error, "body too large")
 		return upstreamResponse{}, false
 	}
+	defer closeBody(body, log)
 
 	return d.callUpstream(f, f.upstreams[0], original, body, log), true
 }
 
-// readBody consumes and closes original.Body, enforcing maxBodySize.
-// Returns (body, true) on success or (nil, false) on read error or oversized body.
-func (d *defaultScatter) readBody(req *http.Request, log *zap.Logger) ([]byte, bool) {
-	body, err := io.ReadAll(io.LimitReader(req.Body, maxBodySize+1))
-	if err != nil {
+// readBody consumes and closes original.Body, enforcing the flow's
+// request_body.max_size. Returns (body, true) on success or (nil, false) on
+// read error or oversized body. The caller must close the returned body.
+func (d *defaultScatter) readBody(f *flow, req *http.Request, log *zap.Logger) (requestBody, bool) {
+	body, err := readRequestBody(req.Body, req.ContentLength, f.requestBody)
+
+	if req.Body != nil {
+		if closeErr := req.Body.Close(); closeErr != nil {
+			log.Warn("cannot close original request body", zap.Error(closeErr))
+		}
+	}
+
+	switch {
+	case errors.Is(err, errBodyTooLarge):
+		d.metrics.IncFailedRequestsTotal(metric.FailReasonBodyTooLarge)
+		return nil, false
+	case err != nil:
 		log.Error("cannot read body", zap.Error(err))
 		return nil, false
 	}
 
-	if err = req.Body.Close(); err != nil {
-		log.Warn("cannot close original request body", zap.Error(err))
-	}
-
-	if len(body) > maxBodySize {
-		d.metrics.IncFailedRequestsTotal(metric.FailReasonBodyTooLarge)
-		return nil, false
-	}
-
 	return body, true
+}
+
+func closeBody(body requestBody, log *zap.Logger) {
+	if err := body.Close(); err != nil {
+		log.Warn("cannot release request body", zap.Error(err))
+	}
 }
 
 // callUpstream acquires the semaphore, calls the upstream, records metrics,
@@ -123,7 +132,7 @@ func (d *defaultScatter) callUpstream(
 	f *flow,
 	u upstream,
 	original *http.Request,
-	body []byte,
+	body requestBody,
 	log *zap.Logger,
 ) upstreamResponse {
 	start := time.Now()

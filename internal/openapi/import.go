@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/voidrunner3074/aastro"
+	"github.com/capricont/aastro"
 )
 
 const (

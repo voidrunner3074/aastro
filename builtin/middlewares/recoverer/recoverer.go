@@ -8,9 +8,9 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/voidrunner3074/aastro"
-	"github.com/voidrunner3074/aastro/internal/logger"
-	"github.com/voidrunner3074/aastro/sdk"
+	"github.com/capricont/aastro"
+	"github.com/capricont/aastro/internal/logger"
+	"github.com/capricont/aastro/sdk"
 )
 
 type Middleware struct {

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/voidrunner3074/aastro/sdk"
+	"github.com/capricont/aastro/sdk"
 )
 
 type Middleware struct {

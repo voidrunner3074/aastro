@@ -3,7 +3,7 @@ package aastro
 import (
 	"net/http"
 
-	"github.com/voidrunner3074/aastro/sdk"
+	"github.com/capricont/aastro/sdk"
 )
 
 // aastroContext is the internal per-request context passed to plugins.

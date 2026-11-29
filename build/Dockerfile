@@ -1,5 +1,5 @@
 # Stage 1: Build Go aastro binary
-FROM golang:1.26.7-bookworm AS builder
+FROM golang:1.26.11-bookworm AS builder
 
 WORKDIR /app
 
@@ -19,7 +19,7 @@ RUN make build plugins \
     GOOS=${TARGETOS} GOARCH=${TARGETARCH} VERSION=${VERSION} COMMIT=${COMMIT} BUILD_DATE=${BUILD_DATE}
 
 # Stage 2: Final minimal image
-FROM chainguard/wolfi-base@sha256:a68cc72c5bb76e13b162fc0c70da5aca179167d948d4f49a0dbdf2b74009665d AS runtime
+FROM chainguard/wolfi-base@sha256:f451ed0bb366a673c00f8c785c525714aee443096c7e2376b7b98aa0b74c88d7 AS runtime
 
 ARG VERSION
 ARG COMMIT
@@ -28,7 +28,7 @@ LABEL org.opencontainers.image.title="aastro" \
       org.opencontainers.image.description="Aastro API Gateway" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${COMMIT}" \
-      org.opencontainers.image.source="https://github.com/voidrunner3074/aastro" \
+      org.opencontainers.image.source="https://github.com/capricont/aastro" \
       org.opencontainers.image.licenses="Apache-2.0"
 
 COPY --from=builder /app/.bin/aastro /usr/local/bin/aastro

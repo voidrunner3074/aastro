@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/voidrunner3074/aastro"
+	"github.com/capricont/aastro"
 )
 
 func importDoc(t *testing.T, doc *Document, opts ImportOptions) (aastro.Config, []Warning) {

@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/voidrunner3074/aastro"
+	"github.com/capricont/aastro"
 )
 
 // Options controls document generation.

@@ -16,12 +16,12 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 	"go.uber.org/zap"
 
-	"github.com/voidrunner3074/aastro/internal/circuitbreaker"
-	"github.com/voidrunner3074/aastro/internal/metric"
-	"github.com/voidrunner3074/aastro/internal/otelcommon"
-	"github.com/voidrunner3074/aastro/internal/ratelimit"
-	"github.com/voidrunner3074/aastro/internal/tlsutil"
-	"github.com/voidrunner3074/aastro/internal/tracing"
+	"github.com/capricont/aastro/internal/circuitbreaker"
+	"github.com/capricont/aastro/internal/metric"
+	"github.com/capricont/aastro/internal/otelcommon"
+	"github.com/capricont/aastro/internal/ratelimit"
+	"github.com/capricont/aastro/internal/tlsutil"
+	"github.com/capricont/aastro/internal/tracing"
 )
 
 type RoutingConfigSet struct {
@@ -30,6 +30,7 @@ type RoutingConfigSet struct {
 	ServiceVersion string // injected via ldflags
 	Metrics        MetricsConfig
 	Tracing        TracingConfig
+	TempDir        string // where request bodies over memory_limit are written
 }
 
 type RouterBundle struct {
@@ -85,6 +86,8 @@ func NewRouter(ctx context.Context, cfgSet RoutingConfigSet, log *zap.Logger) (R
 		if compileErr != nil {
 			return RouterBundle{}, fmt.Errorf("compile flow %q: %w", fcfg.Path, compileErr)
 		}
+
+		compiledFlow.requestBody.tempDir = cfgSet.TempDir
 
 		router.flows = append(router.flows, compiledFlow)
 	}
@@ -262,7 +265,12 @@ func compileFlow(cfg FlowConfig, trustedProxies []*net.IPNet, metrics *metric.Me
 		upstreams:   upstreams,
 		plugins:     plugins,
 		middlewares: middlewares,
-		streaming:   cfg.Streaming,
+		requestBody: requestBodyLimits{
+			maxSize:     int64(cfg.RequestBody.MaxSize),
+			memoryLimit: int64(cfg.RequestBody.MemoryLimit),
+			readTimeout: cfg.RequestBody.ReadTimeout,
+		},
+		streaming: cfg.Streaming,
 	}, nil
 }
 

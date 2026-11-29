@@ -12,8 +12,8 @@ import (
 	"go.uber.org/zap"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/voidrunner3074/aastro"
-	"github.com/voidrunner3074/aastro/internal/otelcommon"
+	"github.com/capricont/aastro"
+	"github.com/capricont/aastro/internal/otelcommon"
 )
 
 type Server struct {
@@ -142,6 +142,7 @@ func bootstrapRouter(ctx context.Context, cfg aastro.GatewayConfig, version stri
 		ServiceVersion: version,
 		Metrics:        cfg.Observability.Metrics,
 		Tracing:        cfg.Observability.Tracing,
+		TempDir:        cfg.Server.TempDir,
 	}, log.Named("router"))
 	if err != nil {
 		return aastro.RouterBundle{}, err

@@ -3,8 +3,10 @@ package aastro
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func minimalValidConfig(flows ...FlowConfig) Config {
@@ -137,5 +139,49 @@ func TestValidateConfig_HTTP2(t *testing.T) {
 		})
 
 		assert.NoError(t, ValidateConfig(&cfg))
+	})
+}
+
+func TestValidateConfig_RequestBody(t *testing.T) {
+	flow := func(rb RequestBodyConfig) FlowConfig {
+		return FlowConfig{
+			Path:        "/a",
+			Method:      http.MethodPost,
+			Upstreams:   []UpstreamConfig{newTestUpstreamConfig("7001")},
+			RequestBody: rb,
+		}
+	}
+
+	t.Run("defaults to 5MiB and the server timeout", func(t *testing.T) {
+		cfg := minimalValidConfig(flow(RequestBodyConfig{}))
+		cfg.Gateway.Server.Timeout = 7 * time.Second
+
+		require.NoError(t, ValidateConfig(&cfg))
+
+		rb := cfg.Gateway.Routing.Flows[0].RequestBody
+		assert.Equal(t, 5*MiB, rb.MaxSize)
+		assert.Equal(t, 7*time.Second, rb.ReadTimeout)
+	})
+
+	t.Run("keeps explicit values", func(t *testing.T) {
+		cfg := minimalValidConfig(flow(RequestBodyConfig{MaxSize: 100 * MiB, ReadTimeout: 2 * time.Minute}))
+
+		require.NoError(t, ValidateConfig(&cfg))
+
+		rb := cfg.Gateway.Routing.Flows[0].RequestBody
+		assert.Equal(t, 100*MiB, rb.MaxSize)
+		assert.Equal(t, 2*time.Minute, rb.ReadTimeout)
+	})
+
+	t.Run("rejects a negative max_size", func(t *testing.T) {
+		cfg := minimalValidConfig(flow(RequestBodyConfig{MaxSize: -1}))
+
+		assert.ErrorContains(t, ValidateConfig(&cfg), "max_size")
+	})
+
+	t.Run("rejects a negative read_timeout", func(t *testing.T) {
+		cfg := minimalValidConfig(flow(RequestBodyConfig{ReadTimeout: -time.Second}))
+
+		assert.ErrorContains(t, ValidateConfig(&cfg), "read_timeout")
 	})
 }

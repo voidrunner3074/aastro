@@ -25,9 +25,9 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/voidrunner3074/aastro"
-	"github.com/voidrunner3074/aastro/internal/server"
-	"github.com/voidrunner3074/aastro/internal/testutil/certgen"
+	"github.com/capricont/aastro"
+	"github.com/capricont/aastro/internal/server"
+	"github.com/capricont/aastro/internal/testutil/certgen"
 )
 
 const (
@@ -54,12 +54,14 @@ type environment struct {
 
 	upstreams *upstreams
 	gateways  []*gateway
+	tempDir   string
 	dir       string
 	logPath   string
 }
 
 type gatewayParams struct {
 	Port, AdminPort               int
+	TempDir                       string
 	Profile, Stats, Prefs, Stream string
 	Proto                         string
 	TLSDir                        string
@@ -101,9 +103,14 @@ func setup() (*environment, error) {
 
 	e := &environment{
 		dir:       dir,
+		tempDir:   filepath.Join(dir, "bodies"),
 		logPath:   filepath.Join(dir, "gateway.log"),
 		upstreams: startUpstreams(),
 		client:    newClient(nil),
+	}
+
+	if err = os.Mkdir(e.tempDir, 0o700); err != nil {
+		return e, err
 	}
 
 	certs := writeTLSFixtures(dir)
@@ -161,6 +168,7 @@ func (e *environment) start(name, tmplName string, p gatewayParams, log *zap.Log
 		return 0, err
 	}
 
+	p.TempDir = e.tempDir
 	p.Port, p.AdminPort = port, adminPort
 	p.Profile, p.Stats, p.Prefs = e.upstreams.profile.URL, e.upstreams.stats.URL, e.upstreams.prefs.URL
 	p.Stream, p.Proto = e.upstreams.stream.URL, e.upstreams.proto.URL

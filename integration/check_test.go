@@ -30,7 +30,9 @@ type (
 type tc struct {
 	name      string
 	path      string
+	method    string
 	reqHeader h
+	reqBody   io.Reader
 	want      expect
 }
 
@@ -40,6 +42,7 @@ type expect struct {
 	json         j
 	noJSON       []string
 	bodyContains string
+	validator    func() bool
 }
 
 func runCases(t *testing.T, cases []tc) {
@@ -49,7 +52,19 @@ func runCases(t *testing.T, cases []tc) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			resp, body := get(t, env.client, env.base+c.path, c.reqHeader)
+			var (
+				resp *http.Response
+				body []byte
+			)
+
+			if c.method == http.MethodGet || c.method == "" {
+				resp, body = get(t, env.client, env.base+c.path, c.reqHeader)
+			}
+
+			if c.method == http.MethodPost {
+				resp, body, _ = post(t, env.client, env.base+c.path, c.reqBody, c.reqHeader)
+			}
+
 			c.want.check(t, resp, body)
 		})
 	}
@@ -73,6 +88,10 @@ func (e expect) check(t *testing.T, resp *http.Response, body []byte) {
 
 	if e.bodyContains != "" {
 		assert.Contains(t, string(body), e.bodyContains)
+	}
+
+	if e.validator != nil {
+		assert.True(t, e.validator(), "validator")
 	}
 
 	if len(e.json) == 0 && len(e.noJSON) == 0 {
@@ -145,6 +164,27 @@ func tryGet(t *testing.T, client *http.Client, url string, reqHeader h) (*http.R
 	t.Helper()
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+	require.NoError(t, err)
+
+	for k, v := range reqHeader {
+		req.Header.Set(k, v)
+	}
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+
+	return resp, body, err
+}
+
+func post(t *testing.T, client *http.Client, url string, reqBody io.Reader, reqHeader h) (*http.Response, []byte, error) {
+	t.Helper()
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, reqBody)
 	require.NoError(t, err)
 
 	for k, v := range reqHeader {

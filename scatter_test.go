@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/voidrunner3074/aastro/internal/circuitbreaker"
+	"github.com/capricont/aastro/internal/circuitbreaker"
 )
 
 func TestScatter_DispatchingToMultipleUpstreams(t *testing.T) {
@@ -66,7 +66,7 @@ func TestScatter_Call(t *testing.T) {
 	t.Run("returns ok=false for an oversized request body", func(t *testing.T) {
 		f := newTestFlow([]upstream{newTestUpstream("http://localhost")})
 
-		oversizedBody := bytes.Repeat([]byte("x"), maxBodySize+1)
+		oversizedBody := bytes.Repeat([]byte("x"), testMaxBodySize+1)
 		req := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(oversizedBody))
 
 		_, ok := newTestScatter().call(f, req)
@@ -100,7 +100,7 @@ func TestScatter_ForwardingRequestData(t *testing.T) {
 			newTestUpstream("http://localhost"),
 		})
 
-		oversizedBody := bytes.Repeat([]byte("x"), maxBodySize+1)
+		oversizedBody := bytes.Repeat([]byte("x"), testMaxBodySize+1)
 		req := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(oversizedBody))
 
 		assert.Nil(t, newTestScatter().scatter(f, req))

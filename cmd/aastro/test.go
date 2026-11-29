@@ -6,7 +6,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/voidrunner3074/aastro"
+	"github.com/capricont/aastro"
 )
 
 func runTest(cfgPath string, dump, quiet bool) int {
