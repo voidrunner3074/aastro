@@ -9,9 +9,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [0.12.0] - 2026-11-29
 
+### Added
+
 - Added the ability to control the request body size limit. The configuration now allows for specifying the maximum permitted
   body size, as well as a limit for buffering the body in memory; if this limit is exceeded, the body will be written to a  temporary file on disk.
-
 
 ## [0.11.1] - 2026-10-03
 
